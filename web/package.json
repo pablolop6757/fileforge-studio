@@ -1,0 +1,12 @@
+{
+  "name": "fileforge-studio",
+  "version": "1.0.0",
+  "description": "FileForge Studio — PDF Studio + Convertidor Universal + Quitar Fondo IA + OCR en local (Developed by Pablo.L)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

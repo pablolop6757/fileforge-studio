@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FileForge Studio — PDF, Conversor, IA Sin Fondo y OCR Local</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23g)'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Segoe UI,Arial,sans-serif' font-weight='900' font-size='30' fill='white'%3EFF%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">FF</div>
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <h1>FileForge Studio</h1>
+            <span class="badge badge-local">100% Local · Sin límites</span>
+          </div>
+          <p class="brand-sub">PDF Studio · Convertidor Universal &amp; GIF · Quitar Fondo IA · OCR</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill" id="ffmpegBadge" title="Estado del motor multimedia FFmpeg">
+          <span class="dot dot-pending" id="ffmpegDot"></span>
+          <span id="ffmpegText">Comprobando FFmpeg…</span>
+        </div>
+
+        <div class="folder-box">
+          <div class="folder-meta">
+            <span class="folder-label">Carpeta de salida</span>
+            <span class="folder-path" id="outputDirText" title="Carpeta donde se guardan tus archivos">Cargando…</span>
+          </div>
+          <div class="folder-btns">
+            <button class="btn btn-ghost btn-sm" id="btnPickFolder" title="Elegir otra carpeta de destino">📁 Cambiar</button>
+            <button class="btn btn-ghost btn-sm hidden" id="btnResetFolder" title="Volver a la carpeta por defecto">↺ Por defecto</button>
+            <button class="btn btn-secondary btn-sm" id="btnOpenFolder" title="Abrir carpeta en el Explorador de Windows">📂 Abrir carpeta</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="main-tabs" role="tablist" aria-label="Herramientas principales">
+      <button class="tab-btn active" data-tab="pdf" role="tab" aria-selected="true">
+        <span class="tab-icon">📄</span>
+        <span class="tab-text">
+          <strong>PDF Studio</strong>
+          <small>Unir, dividir, rotar, comprimir, imágenes</small>
+        </span>
+      </button>
+      <button class="tab-btn" data-tab="converter" role="tab" aria-selected="false">
+        <span class="tab-icon">🔄</span>
+        <span class="tab-text">
+          <strong>Convertidor Universal</strong>
+          <small>Imágenes, ICO, Vídeo a GIF, Audio/Vídeo</small>
+        </span>
+      </button>
+      <button class="tab-btn" data-tab="bg" role="tab" aria-selected="false">
+        <span class="tab-icon">✂️</span>
+        <span class="tab-text">
+          <strong>Quitar Fondo IA</strong>
+          <small>Recorte inteligente con GPU/CPU local</small>
+        </span>
+      </button>
+      <button class="tab-btn" data-tab="ocr" role="tab" aria-selected="false">
+        <span class="tab-icon">🔍</span>
+        <span class="tab-text">
+          <strong>OCR (Sacar Texto)</strong>
+          <small>Capturas Ctrl+V, fotos y PDFs escaneados</small>
+        </span>
+      </button>
+    </nav>
+
+    <!-- Workspace Main Panels -->
+    <main class="workspace">
+
+      <!-- ================================================================ -->
+      <!-- TAB 1: PDF STUDIO                                                -->
+      <!-- ================================================================ -->
+      <section class="tab-panel active" id="panel-pdf">
+        <div class="subnav">
+          <button class="sub-btn active" data-pdf-mode="organize">🗂️ Organizar / Dividir / Rotar</button>
+          <button class="sub-btn" data-pdf-mode="merge">🔗 Unir PDFs</button>
+          <button class="sub-btn" data-pdf-mode="compress">📉 Comprimir PDF</button>
+          <button class="sub-btn" data-pdf-mode="imgpdf">🖼️ Imágenes ↔ PDF</button>
+        </div>
+
+        <!-- Sub-mode 1A: Organize / Split / Rotate / Delete / Watermark -->
+        <div class="pdf-subpanel active" id="pdf-organize">
+          <div class="dropzone" id="pdfOrgDropzone">
+            <input type="file" id="pdfOrgInput" accept="application/pdf,.pdf" multiple hidden />
+            <div class="drop-icon">📄</div>
+            <h3>Arrastra uno o varios PDFs aquí o haz clic para seleccionarlos</h3>
+            <p>Visualiza miniaturas reales, reordena arrastrando, rota 90°, borra páginas sueltas, añade numeración o extrae rangos</p>
+          </div>
+
+          <div class="card hidden" id="pdfOrgWorkspace">
+            <div class="toolbar-row">
+              <div class="toolbar-group">
+                <span class="count-pill" id="pdfOrgCount">0 páginas</span>
+                <button class="btn btn-ghost btn-sm" id="btnPdfSelectAll">☑ Todas</button>
+                <button class="btn btn-ghost btn-sm" id="btnPdfSelectNone">☐ Ninguna</button>
+                <div class="inline-input-group">
+                  <input type="text" id="pdfRangeInput" class="input input-sm" placeholder="Rango ej: 1-3, 5, 8-10" />
+                  <button class="btn btn-secondary btn-sm" id="btnPdfApplyRange">Seleccionar rango</button>
+                </div>
+              </div>
+              <div class="toolbar-group">
+                <button class="btn btn-ghost btn-sm" id="btnPdfRotateSelected" title="Rotar 90° las páginas seleccionadas">↻ Rotar sel.</button>
+                <button class="btn btn-ghost btn-sm btn-danger-hover" id="btnPdfDeleteSelected" title="Eliminar páginas seleccionadas">🗑️ Borrar sel.</button>
+                <button class="btn btn-secondary btn-sm" id="btnPdfAddMore">➕ Añadir PDF</button>
+                <button class="btn btn-ghost btn-sm" id="btnPdfClearOrg">🧹 Vaciar</button>
+              </div>
+            </div>
+
+            <div class="pdf-grid" id="pdfPageGrid"></div>
+
+            <div class="export-bar">
+              <div class="export-options">
+                <label class="check-label">
+                  <input type="checkbox" id="pdfAddPageNumbers" />
+                  <span>Numerar páginas (1 / N)</span>
+                </label>
+                <div class="field-inline">
+                  <label for="pdfWatermarkText">Marca de agua:</label>
+                  <input type="text" id="pdfWatermarkText" class="input input-sm" placeholder="Opcional (ej. CONFIDENCIAL)" />
+                </div>
+                <div class="field-inline">
+                  <label for="pdfOrgOutName">Nombre:</label>
+                  <input type="text" id="pdfOrgOutName" class="input input-sm" value="documento_editado.pdf" />
+                </div>
+              </div>
+              <div class="export-btns">
+                <button class="btn btn-secondary" id="btnPdfExportSelected">✂️ Extraer seleccionadas</button>
+                <button class="btn btn-primary" id="btnPdfExportAll">💾 Guardar PDF completo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-mode 1B: Merge PDFs -->
+        <div class="pdf-subpanel" id="pdf-merge">
+          <div class="dropzone" id="pdfMergeDropzone">
+            <input type="file" id="pdfMergeInput" accept="application/pdf,.pdf" multiple hidden />
+            <div class="drop-icon">🔗</div>
+            <h3>Arrastra varios archivos PDF para unirlos en uno solo</h3>
+            <p>Puedes cambiar el orden fácilmente antes de generar el PDF final</p>
+          </div>
+
+          <div class="card hidden" id="pdfMergeCard">
+            <div class="card-header">
+              <h3>Archivos a unir (<span id="pdfMergeTotalInfo">0 PDFs</span>)</h3>
+              <div class="toolbar-group">
+                <button class="btn btn-secondary btn-sm" id="btnPdfMergeAdd">➕ Añadir más</button>
+                <button class="btn btn-ghost btn-sm" id="btnPdfMergeClear">🧹 Limpiar</button>
+              </div>
+            </div>
+            <div class="file-list" id="pdfMergeList"></div>
+            <div class="export-bar">
+              <div class="field-inline">
+                <label for="pdfMergeName">Nombre del PDF unido:</label>
+                <input type="text" id="pdfMergeName" class="input" value="PDF_Unido.pdf" />
+              </div>
+              <button class="btn btn-primary" id="btnPdfMergeRun">🔗 Unir y guardar PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-mode 1C: Compress PDF -->
+        <div class="pdf-subpanel" id="pdf-compress">
+          <div class="two-col">
+            <div class="dropzone" id="pdfCompressDropzone">
+              <input type="file" id="pdfCompressInput" accept="application/pdf,.pdf" multiple hidden />
+              <div class="drop-icon">📉</div>
+              <h3>Arrastra uno o varios PDFs pesados para reducir su tamaño</h3>
+              <p>Ideal para escaneos, apuntes con fotos o trámites con límite de MB</p>
+            </div>
+
+            <div class="card">
+              <h3>Nivel de compresión</h3>
+              <div class="preset-list" id="pdfCompressPresets">
+                <label class="preset-card active">
+                  <input type="radio" name="pdfCompLevel" value="balanced" checked />
+                  <div>
+                    <strong>Equilibrada (Recomendado)</strong>
+                    <small>150 DPI · Calidad 78% — Gran ahorro manteniendo lectura nítida</small>
+                  </div>
+                </label>
+                <label class="preset-card">
+                  <input type="radio" name="pdfCompLevel" value="high" />
+                  <div>
+                    <strong>Alta calidad visual</strong>
+                    <small>190 DPI · Calidad 86% — Reduce peso sin perder detalle fino</small>
+                  </div>
+                </label>
+                <label class="preset-card">
+                  <input type="radio" name="pdfCompLevel" value="extreme" />
+                  <div>
+                    <strong>Máxima compresión</strong>
+                    <small>110 DPI · Calidad 62% — Para portales con límite estricto de tamaño</small>
+                  </div>
+                </label>
+              </div>
+
+              <div class="progress-wrap hidden" id="pdfCompressProgressWrap">
+                <div class="progress-head">
+                  <span id="pdfCompressStatus">Comprimiendo…</span>
+                  <span id="pdfCompressPct">0%</span>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" id="pdfCompressFill"></div></div>
+              </div>
+
+              <div class="file-list" id="pdfCompressResults"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-mode 1D: Images <-> PDF -->
+        <div class="pdf-subpanel" id="pdf-imgpdf">
+          <div class="two-col">
+            <!-- Images -> PDF -->
+            <div class="card">
+              <div class="card-header">
+                <h3>🖼️ Imágenes → PDF</h3>
+                <button class="btn btn-ghost btn-sm" id="btnImgToPdfClear">🧹 Limpiar</button>
+              </div>
+              <div class="dropzone dropzone-compact" id="imgToPdfDropzone">
+                <input type="file" id="imgToPdfInput" accept="image/*" multiple hidden />
+                <div class="drop-icon">🖼️</div>
+                <h4>Arrastra imágenes (PNG, JPG, WEBP…)</h4>
+                <p>Convierte fotos, escaneos o capturas en un documento PDF ordenado</p>
+              </div>
+              <div class="file-list" id="imgToPdfList"></div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="imgToPdfLayout">Formato de página</label>
+                  <select id="imgToPdfLayout" class="select">
+                    <option value="a4-auto">A4 automático (vertical/horizontal con margen)</option>
+                    <option value="fit">Ajustar tamaño exacto a cada imagen (sin bordes)</option>
+                    <option value="a4-portrait">A4 vertical fijo</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="imgToPdfName">Nombre de salida</label>
+                  <input type="text" id="imgToPdfName" class="input" value="Imagenes_a_PDF.pdf" />
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" id="btnImgToPdfRun" disabled>📄 Generar PDF con las imágenes</button>
+            </div>
+
+            <!-- PDF -> Images -->
+            <div class="card">
+              <div class="card-header">
+                <h3>📸 PDF → Imágenes (PNG / JPG + ZIP)</h3>
+              </div>
+              <div class="dropzone dropzone-compact" id="pdfToImgDropzone">
+                <input type="file" id="pdfToImgInput" accept="application/pdf,.pdf" hidden />
+                <div class="drop-icon">📸</div>
+                <h4>Selecciona un PDF para exportar cada página como imagen</h4>
+                <p>Se guardan en una subcarpeta ordenada y además crea un ZIP listo para enviar</p>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="pdfToImgFormat">Formato</label>
+                  <select id="pdfToImgFormat" class="select">
+                    <option value="png">PNG (máxima nitidez)</option>
+                    <option value="jpg">JPG (ligero · calidad 92%)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pdfToImgDpi">Resolución</label>
+                  <select id="pdfToImgDpi" class="select">
+                    <option value="2">Alta (150 DPI)</option>
+                    <option value="3.125">Impresión (300 DPI)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="progress-wrap hidden" id="pdfToImgProgressWrap">
+                <div class="progress-head">
+                  <span id="pdfToImgStatus">Exportando páginas…</span>
+                  <span id="pdfToImgPct">0%</span>
+                </div>
+                <div class="progress-bar"><div class="progress-fill" id="pdfToImgFill"></div></div>
+              </div>
+              <div id="pdfToImgResult" class="result-banner hidden"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- TAB 2: CONVERTIDOR UNIVERSAL                                     -->
+      <!-- ================================================================ -->
+      <section class="tab-panel" id="panel-converter">
+        <div class="two-col converter-layout">
+          <div class="converter-left">
+            <div class="dropzone" id="convDropzone">
+              <input type="file" id="convInput" multiple hidden />
+              <div class="drop-icon">🔄</div>
+              <h3>Arrastra imágenes, vídeos o audios en lote (o pega con Ctrl+V)</h3>
+              <p>Soporta WEBP, AVIF, PNG, JPG, SVG, BMP, HEIC, MP4, MOV, MKV, WEBM, MP3, WAV, FLAC, M4A, OGG…</p>
+            </div>
+
+            <div class="card" id="convQueueCard">
+              <div class="card-header">
+                <h3>Cola de conversión (<span id="convCount">0 archivos</span>)</h3>
+                <div class="toolbar-group">
+                  <button class="btn btn-secondary btn-sm hidden" id="btnConvZip">📦 Crear ZIP de convertidos</button>
+                  <button class="btn btn-ghost btn-sm" id="btnConvClear">🧹 Limpiar cola</button>
+                </div>
+              </div>
+              <div class="file-list" id="convList">
+                <div class="empty-hint">Todavía no has añadido archivos a la cola.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card converter-settings">
+            <h3>Ajustes de conversión</h3>
+
+            <div class="field">
+              <label for="convTarget">Convertir a formato</label>
+              <select id="convTarget" class="select">
+                <optgroup label="🖼️ Imágenes e Iconos">
+                  <option value="png">PNG (Sin pérdida / Transparencia)</option>
+                  <option value="jpg">JPG (Compatible y ligero)</option>
+                  <option value="webp">WEBP (Web ultracompacto)</option>
+                  <option value="ico">ICO (Icono Windows multi-resolución 16–256px)</option>
+                </optgroup>
+                <optgroup label="🎞️ Vídeo y Animación (FFmpeg)">
+                  <option value="gif">GIF Nítido (FFmpeg 2 pasadas con paleta)</option>
+                  <option value="mp4">MP4 (H.264 + AAC universal)</option>
+                  <option value="webm">WEBM (VP9 + Opus)</option>
+                </optgroup>
+                <optgroup label="🎵 Audio (FFmpeg — también extrae audio de vídeos)">
+                  <option value="mp3">MP3 (320 kbps máxima calidad)</option>
+                  <option value="wav">WAV (48 kHz PCM sin pérdida)</option>
+                  <option value="flac">FLAC (Sin pérdida comprimido)</option>
+                  <option value="m4a">M4A (AAC 256 kbps)</option>
+                  <option value="ogg">OGG Vorbis</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <!-- Options for Image formats -->
+            <div id="convOptsImage" class="opts-group">
+              <div class="field" id="convQualityField">
+                <div class="label-row">
+                  <label for="convQuality">Calidad de imagen</label>
+                  <strong id="convQualityVal">90%</strong>
+                </div>
+                <input type="range" id="convQuality" min="15" max="100" value="90" />
+              </div>
+
+              <div class="field" id="convWidthField">
+                <label for="convMaxWidth">Redimensionar ancho máximo (opcional)</label>
+                <select id="convMaxWidth" class="select">
+                  <option value="0">Mantener resolución original</option>
+                  <option value="2560">2560 px (2K)</option>
+                  <option value="1920">1920 px (Full HD)</option>
+                  <option value="1280">1280 px (HD)</option>
+                  <option value="800">800 px (Ligero)</option>
+                  <option value="512">512 px (Miniatura / Avatar)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Options for ICO -->
+            <div id="convOptsIco" class="opts-group hidden">
+              <div class="info-note">
+                <strong>Icono .ICO profesional:</strong> Incluye automáticamente 5 capas reales (<code>16×16</code>, <code>32×32</code>, <code>48×48</code>, <code>64×64</code> y <code>256×256</code> px) válidas para aplicaciones Windows, accesos directos e instaladores.
+              </div>
+              <label class="check-label">
+                <input type="checkbox" id="convIcoFit" checked />
+                <span>Ajustar proporción centrada con margen transparente (sin deformar)</span>
+              </label>
+            </div>
+
+            <!-- Options for GIF -->
+            <div id="convOptsGif" class="opts-group hidden">
+              <div class="info-note">
+                <strong>GIF de alta definición:</strong> Usa filtro <code>palettegen + paletteuse</code> de FFmpeg en 2 pasadas para evitar puntos borrosos y colores lavados.
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label for="convGifFps">Fluidez (FPS)</label>
+                  <select id="convGifFps" class="select">
+                    <option value="12">12 FPS (Ligero)</option>
+                    <option value="15" selected>15 FPS (Equilibrado)</option>
+                    <option value="20">20 FPS (Fluido)</option>
+                    <option value="25">25 FPS (Ultra fluido)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="convGifWidth">Ancho del GIF</label>
+                  <select id="convGifWidth" class="select">
+                    <option value="420">420 px (Compacto)</option>
+                    <option value="600" selected>600 px (Estándar)</option>
+                    <option value="800">800 px (Grande HD)</option>
+                    <option value="1024">1024 px (Máximo)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Options for Video/Audio/GIF Trimming -->
+            <div id="convOptsTrim" class="opts-group hidden">
+              <div class="form-row">
+                <div class="field">
+                  <label for="convStartSec">Inicio (segundos)</label>
+                  <input type="number" id="convStartSec" class="input" min="0" step="0.5" value="0" />
+                </div>
+                <div class="field">
+                  <label for="convDurationSec">Duración (0 = completo)</label>
+                  <input type="number" id="convDurationSec" class="input" min="0" step="0.5" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <div class="progress-wrap hidden" id="convProgressWrap">
+              <div class="progress-head">
+                <span id="convProgressText">Convirtiendo…</span>
+                <span id="convProgressPct">0%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="convProgressFill"></div></div>
+            </div>
+
+            <button class="btn btn-primary btn-lg btn-block" id="btnConvRun" disabled>
+              ⚡ Convertir archivos ahora
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- TAB 3: QUITAR FONDO CON IA LOCAL                                 -->
+      <!-- ================================================================ -->
+      <section class="tab-panel" id="panel-bg">
+        <div class="two-col bg-layout">
+          <div class="card bg-stage-card">
+            <div class="card-header">
+              <div class="toolbar-group">
+                <h3>Vista previa</h3>
+                <span class="badge badge-ai" id="bgDeviceBadge">IA Local ONNX (WebGPU / CPU)</span>
+              </div>
+              <div class="toolbar-group">
+                <button class="btn btn-ghost btn-sm hidden" id="btnBgToggleView">👁️ Mantén o pulsa: Ver original</button>
+                <button class="btn btn-secondary btn-sm" id="btnBgSelectNew">📂 Elegir imagen</button>
+              </div>
+            </div>
+
+            <div class="dropzone" id="bgDropzone">
+              <input type="file" id="bgInput" accept="image/*" hidden />
+              <div class="drop-icon">✂️</div>
+              <h3>Arrastra una foto o pega una captura con Ctrl+V</h3>
+              <p>Recorta personas, productos, coches, logos o firmas sin marcas de agua ni subir nada a servidores externos</p>
+            </div>
+
+            <div class="bg-canvas-wrap checkerboard hidden" id="bgCanvasWrap">
+              <canvas id="bgResultCanvas"></canvas>
+            </div>
+
+            <div class="progress-wrap hidden" id="bgProgressWrap">
+              <div class="progress-head">
+                <span id="bgProgressText">Preparando modelo IA…</span>
+                <span id="bgProgressPct"></span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="bgProgressFill"></div></div>
+            </div>
+          </div>
+
+          <div class="card bg-controls-card">
+            <h3>Motor IA y acabado</h3>
+
+            <div class="field">
+              <label for="bgModelSelect">Modelo de recorte</label>
+              <select id="bgModelSelect" class="select">
+                <option value="briaai/RMBG-1.4">RMBG-1.4 Alta Precisión (pelo, objetos y bordes finos · ~44 MB 1ª vez)</option>
+                <option value="Xenova/modnet">MODNet Ultrarrápido (retratos y personas · ~7 MB 1ª vez)</option>
+              </select>
+              <small class="field-hint">La primera vez descarga el modelo y queda guardado en caché local para funcionar al instante.</small>
+            </div>
+
+            <div class="field">
+              <label>Color de fondo de salida</label>
+              <div class="swatch-row" id="bgColorSwatches">
+                <button class="swatch active" data-bg="transparent" title="Fondo transparente (PNG)">
+                  <span class="swatch-checker"></span>
+                  <small>Transparente</small>
+                </button>
+                <button class="swatch" data-bg="#ffffff" title="Fondo blanco (DNI / e-commerce)">
+                  <span class="swatch-color" style="background:#ffffff"></span>
+                  <small>Blanco</small>
+                </button>
+                <button class="swatch" data-bg="#000000" title="Fondo negro">
+                  <span class="swatch-color" style="background:#000000"></span>
+                  <small>Negro</small>
+                </button>
+                <label class="swatch swatch-custom" title="Elegir cualquier color">
+                  <input type="color" id="bgCustomColor" value="#3b82f6" />
+                  <small>Color…</small>
+                </label>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="btnBgProcess" disabled>
+              ✨ Volver a procesar con este modelo
+            </button>
+
+            <hr class="divider" />
+
+            <div class="stack-btns">
+              <button class="btn btn-success btn-lg btn-block" id="btnBgSave" disabled>
+                💾 Guardar PNG en carpeta de salida
+              </button>
+              <button class="btn btn-secondary btn-block" id="btnBgCopy" disabled>
+                📋 Copiar imagen al portapapeles
+              </button>
+            </div>
+
+            <div id="bgSavedBanner" class="result-banner hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- TAB 4: OCR LOCAL (SACAR TEXTO DE IMAGENES Y PDFS)                -->
+      <!-- ================================================================ -->
+      <section class="tab-panel" id="panel-ocr">
+        <div class="two-col ocr-layout">
+          <div class="card">
+            <div class="card-header">
+              <h3>Origen (Imagen, Captura Ctrl+V o PDF escaneado)</h3>
+              <button class="btn btn-ghost btn-sm" id="btnOcrClear">🧹 Limpiar</button>
+            </div>
+
+            <div class="dropzone dropzone-compact" id="ocrDropzone">
+              <input type="file" id="ocrInput" accept="image/*,application/pdf,.pdf" hidden />
+              <div class="drop-icon">🔍</div>
+              <h4>Haz un recorte con <code>Win + Shift + S</code> y pulsa <code>Ctrl + V</code> aquí</h4>
+              <p>O arrastra una imagen / PDF escaneado de varias páginas</p>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="ocrLang">Idioma del documento</label>
+                <select id="ocrLang" class="select">
+                  <option value="spa+eng" selected>Español + Inglés (Detecta ambos)</option>
+                  <option value="spa">Solo Español</option>
+                  <option value="eng">Solo Inglés (código / comandos)</option>
+                </select>
+              </div>
+              <div class="field field-end">
+                <button class="btn btn-primary btn-block" id="btnOcrRun" disabled>🔍 Extraer texto ahora</button>
+              </div>
+            </div>
+
+            <div class="ocr-preview-box hidden" id="ocrPreviewBox">
+              <img id="ocrPreviewImg" alt="Vista previa OCR" />
+            </div>
+
+            <div class="progress-wrap hidden" id="ocrProgressWrap">
+              <div class="progress-head">
+                <span id="ocrProgressText">Reconociendo texto…</span>
+                <span id="ocrProgressPct">0%</span>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" id="ocrProgressFill"></div></div>
+            </div>
+          </div>
+
+          <div class="card ocr-result-card">
+            <div class="card-header">
+              <h3>Texto extraído <span class="count-pill" id="ocrCharCount">0 palabras</span></h3>
+              <div class="toolbar-group">
+                <button class="btn btn-ghost btn-sm" id="btnOcrCleanLines" title="Une saltos de línea partidos dentro de un mismo párrafo">🧹 Unir líneas cortadas</button>
+                <button class="btn btn-secondary btn-sm" id="btnOcrCopy">📋 Copiar texto</button>
+                <button class="btn btn-primary btn-sm" id="btnOcrSaveTxt">💾 Guardar .txt</button>
+              </div>
+            </div>
+
+            <textarea id="ocrOutput" class="ocr-textarea" placeholder="Aquí aparecerá el texto editable listo para copiar o corregir…"></textarea>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>FileForge Studio v1.0.0 · Procesamiento 100% local y privado en tu equipo</span>
+      <span class="dev-credit">Developed by <strong>Pablo.L</strong></span>
+    </footer>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Local UMD Vendor Libraries -->
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="vendor/pdf.min.js"></script>
+  <script src="vendor/tesseract.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

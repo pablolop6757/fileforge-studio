@@ -1,0 +1,11 @@
+node_modules/
+desktop/dist/
+desktop/app-core/
+desktop/bin/*.exe
+web/bin/*.exe
+web/salidas/
+web/_tmp/
+web/config.json
+*.log
+.DS_Store
+Thumbs.db
